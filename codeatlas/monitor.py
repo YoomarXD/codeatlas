@@ -45,22 +45,19 @@ def limits():
 def enrich(registry):
     """Persist deferred requests and discard superseded versions before inference."""
     with database() as db:
-        remaining = (
-            analyze.CAP
-            - db.execute(
-                "select count(*) from budget where ts>?", (time.time() - 86400,)
-            ).fetchone()[0]
-        )
+        full = analyze.used(db) >= analyze.CAP
         jobs = db.execute(
             "select project,node,signature,ts,asked from queue order by asked is null,ts limit 100"
         ).fetchall()
-        if remaining <= 0 and jobs:
-            alert(db, "*", "Model cap", f"{analyze.CAP} local requests per 24h")
+        if full and jobs:
+            alert(db, "*", "Model cap", f"{analyze.CAP} background requests per 24h")
             if min(j[3] for j in jobs) < time.time() - 86400:
                 alert(db, "*", "Notes overdue", "Waiting more than 24 hours")
-            return
-        settle(db, "*", "Model cap")
-        settle(db, "*", "Notes overdue")
+            # What someone asked for never waits for the cap.
+            jobs = [j for j in jobs if j[4]]
+        else:
+            settle(db, "*", "Model cap")
+            settle(db, "*", "Notes overdue")
     from .insight import versions
 
     current = None
@@ -75,6 +72,7 @@ def enrich(registry):
         if name in registry and (asked or (n and n["signature"] == signature)):
             notes = context.written(name, node)
             known = None if n else layers.evidence(name, node)
+            token = analyze.unasked.set(not asked)
             try:
                 if n and not analyze.ask(
                     name, registry[name], n, notes=notes, dependency=stamps[node]
@@ -92,6 +90,8 @@ def enrich(registry):
                 if not asked:
                     return
                 state = f"Local analyzer unavailable: {exc}"
+            finally:
+                analyze.unasked.reset(token)
         with database() as db:
             if asked:
                 context.finish(db, asked, state)

@@ -5,7 +5,7 @@ import subprocess
 import time
 from collections import Counter
 
-from . import agents, insight, roles, store, telemetry
+from . import agents, insight, layers, roles, store, telemetry
 from .structure import SECRET, digest
 
 SECRET_RULE = "Possible secret"
@@ -65,10 +65,10 @@ def guesses(project, snap, live):
         by = n.get("by") or touched.get(n["path"])
         if by and by["agent"]:
             yield found("Attribution", node, by["agent"])
-        if not n["secret"] and insight.trivial(n):
-            yield found("Skip explanation", node, "Looks simple")
         if live["nodes"].get(node, {}).get("p95", 0) > slow:
             yield found("Slow function", node, "Above the p95 limit")
+    for node in insight.simple(snap, layers.drawn(project)["nodes"]):
+        yield found("Skip explanation", node, "Looks simple")
     for node in roles.split(project, snap):
         yield found("Suggested split", node, "Crowded structure")
 

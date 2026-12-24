@@ -234,15 +234,121 @@ def test_cross_project_scope_and_secret_guard(sample):
     assert live("Other")["alerts"][0]["kind"] == "Possible secret"
 
 
-def test_budget_reports_the_next_slot_without_calling_model(sample, monkeypatch):
+def test_only_background_notes_are_capped(tmp_path, monkeypatch):
+    """The worker once used up the day, and every click in the dashboard was refused."""
+    import io
     import time
 
-    root, _, client = sample
-    (root / "app.py").write_text("def run(): return 1\n")
+    root = tmp_path / "source"
+    root.mkdir()
+    monkeypatch.setattr(store, "HOME", tmp_path / "state")
+    store.init()
+    (store.HOME / "projects.json").write_text(json.dumps({"Sample": str(root)}))
+    (root / "app.py").write_text("def run(): return 1\ndef other(): return 2\n")
     store.scan("Sample", root)
+    sent = []
+
+    def urlopen(request, timeout):
+        wanted = json.loads(request.data)["format"]["required"]
+        sent.append(wanted)
+        answer = json.dumps({k: "high" for k in wanted})
+        return io.BytesIO(json.dumps({"response": answer}).encode())
+
+    monkeypatch.setattr(analyze.urllib.request, "urlopen", urlopen)
     monkeypatch.setattr(analyze, "CAP", 1)
-    monkeypatch.setattr(analyze, "complete", lambda *_: None)
     with store.database() as db:
         db.execute("insert into budget values(?,?,?)", (time.time(), "Sample", "small"))
-    result = client.post("/api/sketch?project=Sample", json={"path": []})
-    assert result.status_code == 422 and "next slot opens" in result.json["error"]
+        db.execute(
+            "insert into queue(project,node,signature,ts) select 'Sample','app.py:other',?,?",
+            (store.load("Sample")["nodes"][1]["signature"], time.time()),
+        )
+    client = app.test_client()
+
+    def sketch():
+        return client.post("/api/sketch?project=Sample", json={"path": []})
+
+    def waiting():
+        with store.database() as db:
+            return [r[0] for r in db.execute("select node from queue order by node")]
+
+    # A click is answered at the cap, and does not use up the worker's share.
+    assert sketch().status_code == 200 and len(sent) == 1
+    with store.database() as db:
+        assert analyze.used(db) == 1
+    # So is a note someone sent, while the worker's own job keeps waiting.
+    sent_back = {"project": "Sample", "node": "app.py:run", "note": "Runs at noon"}
+    assert client.post("/api/context", json=sent_back).status_code == 201
+    monitor.enrich(store.projects())
+    assert len(sent) == 2 and waiting() == ["app.py:other"]
+    # With room under the cap, the worker's job runs and is counted.
+    monkeypatch.setattr(analyze, "CAP", 2)
+    monitor.enrich(store.projects())
+    assert len(sent) == 3 and waiting() == []
+    with store.database() as db:
+        assert analyze.used(db) == 2
+        db.execute("delete from generated")
+    # Zero still turns the model off for everyone.
+    monkeypatch.setattr(analyze, "CAP", 0)
+    refused = sketch()
+    assert refused.status_code == 422 and "disabled" in refused.json["error"]
+    assert len(sent) == 3
+
+
+def test_simple_parts_need_no_explanation(sample):
+    root, calls, client = sample
+    for path, text in {
+        "web/app.py": "def start():\n    show('art/logo.svg')\n    play('art/beep.wav')\n",
+        "web/art/logo.svg": '<svg xmlns="http://www.w3.org/2000/svg"/>',
+        "web/art/beep.wav": "RIFF",
+        "web/tiny.py": "def one(): return 1\n",
+        "big.py": "".join(f"def f{i}(): return {i}\n" for i in range(3)),
+    }.items():
+        (root / path).parent.mkdir(parents=True, exist_ok=True)
+        (root / path).write_text(text)
+    store.scan("Sample", root)
+    layers.survey("Sample", root, "resources")
+
+    def explain(node, members=(), force=False):
+        response = client.post(
+            "/api/explain?project=Sample",
+            json={"node": node, "members": list(members), "force": force},
+        )
+        assert response.status_code == 200, response.json
+        return response.json
+
+    skipped = {"skipped": True}
+    assert explain("web/tiny.py", ["web/tiny.py:one"]) == skipped
+    # A folder with nothing but assets has no function to read, and is no error either.
+    assert explain("web/art") == explain("@file/web/art/logo.svg") == skipped
+    assert not calls
+    assert explain("big.py", [f"big.py:f{i}" for i in range(3)])["explanation"]
+    first = explain("web/art", force=True)
+    assert len(calls) == 2 and "beep.wav" in calls[-1]
+    # Once it was asked for, the saved text shows without asking again.
+    assert explain("web/art") == first and len(calls) == 2
+    findings.mute("Sample", {"id": "Skip explanation|web/tiny.py", "reason": "wrong"})
+    muted = client.get("/api/live?project=Sample").json["muted"]
+    assert [f["node"] for f in muted if f["reason"] == "wrong"] == ["web/tiny.py"]
+
+
+def test_saved_answers_do_not_wait_for_the_model(sample):
+    import threading
+
+    root, calls, client = sample
+    (root / "app.py").write_text("".join(f"def f{i}(): pass\n" for i in range(9)))
+    store.scan("Sample", root)
+    ask = {"node": "app.py", "members": [f"app.py:f{i}" for i in range(9)]}
+
+    def both():
+        return [
+            client.post("/api/sketch?project=Sample", json={"path": []}).json,
+            client.post("/api/explain?project=Sample", json=ask).json,
+        ]
+
+    saved, again = both(), []
+    waiting = threading.Thread(target=lambda: again.extend(both()), daemon=True)
+    with insight.generating:  # Another answer is being written
+        waiting.start()
+        waiting.join(10)
+        assert again == saved
+    assert len(calls) == 2

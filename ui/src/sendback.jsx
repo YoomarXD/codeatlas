@@ -74,12 +74,12 @@ export function SendBack({ id, unknown }) {
           ))}
         </ul>
       )}
-      {waiting && registry.calls < registry.cap && <Progress since={notes.find(n=>n.state==="waiting").ts*1000}>Waiting for the local model…</Progress>}
+      {waiting && registry.cap > 0 && <Progress since={notes.find(n=>n.state==="waiting").ts*1000}>Waiting for the local model…</Progress>}
       {notes.some(n => !n.undone && !Object.hasOwn(STATES,n.state)) && !waiting &&
         <button className="link" onClick={() => api("/api/context",{project,node:id,note:""}).then(again)}>Retry analysis</button>}
-      {waiting && registry.calls >= registry.cap && (
+      {waiting && registry.cap <= 0 && (
         <small>
-          <Hourglass size={12} /> The local model has reached its limit for today, so this waits until it can answer again.
+          <Hourglass size={12} /> The local model is turned off, so this waits until it is turned on again.
         </small>
       )}
       {open ? (

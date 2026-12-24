@@ -1,5 +1,6 @@
 """Model inputs, dependency fingerprints and a persistent, versioned answer cache."""
 
+import contextlib
 import json
 import math
 import threading
@@ -104,26 +105,16 @@ def save(project, kind, stamp, body):
 
 
 def limit_error():
-    from .analyze import CAP
-
-    if CAP <= 0:
-        return ValueError("Local model requests are disabled by CODEATLAS_CALLS.")
-    with store.database() as db:
-        row = db.execute(
-            "select ts from budget where ts>? order by ts desc limit 1 offset ?",
-            (time.time() - 86400, CAP - 1),
-        ).fetchone()
-    if not row:
-        return ValueError(
-            "Daily local model limit reached. Retry when the budget resets."
-        )
-    when = time.strftime("%b %d at %H:%M %Z", time.localtime(row[0] + 86400))
-    return ValueError(f"Local model limit reached. The next slot opens {when}.")
+    return ValueError("Local model requests are disabled by CODEATLAS_CALLS.")
 
 
 def answer(project, kind, stamp, prompt, fields):
     from . import analyze
 
+    # A saved answer never waits for one that is being written.
+    hit = cached(project, kind, stamp)
+    if hit:
+        return hit
     with generating:
         hit = cached(project, kind, stamp)
         if hit:
@@ -173,8 +164,12 @@ def sketch(project, snap, path):
     parts = groups(ids, not path)
     stamps = versions(snap)
     keys = [fingerprint([stamps[k] for k in part]) for part in parts]
-    with generating:
-        names = [cached(project, "block", key) for key in keys]
+    names = [cached(project, "block", key) for key in keys]
+    # Saved names never wait for a level that is being named.
+    with contextlib.nullcontext() if all(names) else generating:
+        names = [
+            name or cached(project, "block", keys[i]) for i, name in enumerate(names)
+        ]
         missing = {
             f"group{i}": [key[-100:] for key in part[:: max(1, len(part) // 8)][:8]]
             for i, part in enumerate(parts)
@@ -214,6 +209,37 @@ def trivial(n):
     )
 
 
+# Pictures, sounds and settings say what they are by themselves.
+PLAIN = {"image", "audio", "video", "font", "model"}
+PLAIN |= {"material", "page", "data", "config"}
+
+
+def simple(snap, parts=()):
+    """Everything too small to need an explanation: simple functions, plain assets, and
+    boxes that hold nothing else and at most two of those functions."""
+    found, code, assets = set(), defaultdict(list), defaultdict(list)
+
+    def around(path, held, plain):
+        while path:
+            held[path].append(plain)
+            path = path.rpartition("/")[0]
+
+    for n in snap["nodes"]:
+        plain = not n["secret"] and trivial(n)
+        if plain:
+            found.add(n["id"])
+        around(n["path"], code, plain)
+    for part in parts:
+        plain = part["kind"] in PLAIN
+        if plain:
+            found.add(part["id"])
+        around((part.get("path") or "").rpartition("/")[0], assets, plain)
+    for box in code.keys() | assets.keys():
+        if len(code[box]) <= 2 and all(code[box]) and all(assets[box]):
+            found.add(box)
+    return found
+
+
 def explain(project, snap, node, force, members=None):
     from . import analyze, context, layers
 
@@ -240,15 +266,30 @@ def explain(project, snap, node, force, members=None):
         if not note:
             raise limit_error()
         return note
+    parts = layers.drawn(project)["nodes"]
     ids = sorted({i for i in members or [] if i in index})
     if ids:
         evidence = {"functions": ids[:60], "count": len(ids)}
         stamp = fingerprint([node, [stamps[i] for i in ids]])
     else:
-        evidence = layers.evidence(project, node) if node.startswith("@") else None
+        if node.startswith("@"):
+            evidence = layers.evidence(project, node)
+        else:
+            held = [
+                [p["name"], p["kind"]]
+                for p in parts
+                if (p.get("path") or "").startswith(node + "/")
+            ]
+            evidence = held and {"folder": node, "holds": sorted(held)[:60]}
         if not evidence:
             raise ValueError("No scanned code or adapter evidence for this box")
         stamp = fingerprint([node, evidence])
+    if (
+        not force
+        and not cached(project, "explain", stamp)
+        and node in simple(snap, parts)
+    ):
+        return {"skipped": True}
     return answer(
         project,
         "explain",

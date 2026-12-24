@@ -3,6 +3,7 @@ import os
 import threading
 import time
 import urllib.request
+from contextvars import ContextVar
 
 from . import insight
 from .store import alert, database, load
@@ -11,6 +12,8 @@ from .structure import SECRET, digest
 MODEL = os.getenv("CODEATLAS_MODEL", "qwen2.5-coder:7b")
 CAP = int(os.getenv("CODEATLAS_CALLS", "20"))
 lock = threading.Lock()
+# Set while the worker writes notes nobody asked for. Only those count toward the cap.
+unasked = ContextVar("unasked", default=False)
 
 
 def source(root, node):
@@ -128,19 +131,24 @@ def schema(wanted):
     return {"type": "object", "properties": kinds, "required": list(wanted)}
 
 
+def used(db):
+    """Background requests in the last 24 hours."""
+    return db.execute(
+        "select count(*) from budget where ts>?", (time.time() - 86400,)
+    ).fetchone()[0]
+
+
 def complete(project, prompt, wanted):
-    """One request to the local model, or None when today's limit is reached."""
+    """One request to the local model, or None when it is off or the worker is at its cap."""
     with lock:
         with database() as db:
-            count = db.execute(
-                "select count(*) from budget where ts>?", (time.time() - 86400,)
-            ).fetchone()[0]
-            if count >= CAP:
-                alert(db, "*", "Model cap", f"{CAP} local requests per 24h")
+            if CAP <= 0 or (unasked.get() and used(db) >= CAP):
+                alert(db, "*", "Model cap", f"{CAP} background requests per 24h")
                 return None
-            db.execute(
-                "insert into budget values(?,?,?)", (time.time(), project, MODEL)
-            )
+            if unasked.get():
+                db.execute(
+                    "insert into budget values(?,?,?)", (time.time(), project, MODEL)
+                )
         data = json.dumps(
             {
                 "model": MODEL,
