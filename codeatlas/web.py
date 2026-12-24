@@ -51,7 +51,9 @@ VIEWS = (
     "stats",
     "notes",
     "captions",
+    "speech",
     "previews",
+    "pictures",
     "words",
     "allwords",
     "dictionary",
@@ -169,9 +171,7 @@ def dashboard():
 def listing():
     with database() as db:
         health = {k: [ts, e] for k, ts, e in db.execute("select * from health")}
-        count = db.execute(
-            "select count(*) from budget where ts>?", (time.time() - 86400,)
-        ).fetchone()[0]
+        count = analyze.used(db)
         attention = Counter(f["project"] for f in findings.visible(db))
     return jsonify(
         projects=sorted(projects(), key=str.lower),
@@ -649,9 +649,7 @@ def prometheus():
             "select project,agent,count(*) from edits where ts>? and agent!='' group by project,agent",
             (time.time() - 604800,),
         ).fetchall()
-        calls = db.execute(
-            "select count(*) from budget where ts>?", (time.time() - 86400,)
-        ).fetchone()[0]
+        calls = analyze.used(db)
     lines = []
 
     def emit(name, value, **tags):

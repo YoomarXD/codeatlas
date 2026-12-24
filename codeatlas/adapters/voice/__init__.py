@@ -10,11 +10,12 @@ import threading
 import time
 from collections import Counter
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, Response, abort, jsonify, request
 
 from ... import context, findings
 from ...layers import OFF, Adapter, active, drawn
-from ...store import configure, load, projects
+from ...store import HOME, configure, load, projects, settings
+from . import look, questions, speech
 
 VIEWS = {
     "arrows": "arrows",
@@ -30,7 +31,9 @@ VIEWS = {
     "stats": "live numbers card",
     "notes": "note markers",
     "captions": "tour captions",
+    "speech": "spoken tours",
     "previews": "asset previews",
+    "pictures": "pictures for assistants",
     "words": "words on highlighted arrows",
     "allwords": "words on every arrow",
     "dictionary": "visual dictionary",
@@ -78,6 +81,58 @@ def wait():
         ready.wait_for(lambda: latest > after, timeout=WAIT if waiting <= 5 else 0.5)
         windows[window] = (time.time(), request.args["project"])
         return jsonify(after=latest, commands=[c for c in commands if c["id"] > after])
+
+
+@Voice.blueprint.post("/seen")
+def seen():
+    look.receive(request.get_json())
+    return "", 204
+
+
+@Voice.blueprint.get("/voice")
+def voice():
+    """Who reads tours aloud. An empty name means nobody can, and tours run on a timer."""
+    return jsonify(voice=next((name for name, _ in speech.engines(HOME)), ""))
+
+
+@Voice.blueprint.get("/say")
+def say():
+    """A text as sound, made on this computer."""
+    if request.headers.get("Sec-Fetch-Site") == "cross-site":
+        abort(403)
+    text = speech.spoken(request.args["text"])
+    if not text:
+        abort(400)
+    try:
+        return Response(speech.sound(text, HOME), mimetype="audio/wav")
+    except RuntimeError as error:
+        return jsonify(error=str(error)), 503
+
+
+@Voice.blueprint.post("/ask")
+def ask():
+    """Answer a question about the stop of a tour that is on screen."""
+    q = request.get_json()
+    project, node = q["project"], str(q["node"])
+    root = projects().get(project)
+    question = " ".join(str(q["question"]).split())[:400]
+    if not root or not question:
+        abort(400)
+    nodes = (load(project) or {"nodes": []})["nodes"]
+    function = next((n for n in nodes if n["id"] == node), None)
+    about = {
+        "project": project,
+        "tour": str(q.get("tour") or "")[:80],
+        "node": node,
+        "lines": q.get("lines"),
+        "caption": str(q.get("caption") or "")[:280],
+        "question": question,
+    }
+    known = {} if function else outline(project, node)
+    try:
+        return jsonify(questions.answer(project, root, function, known, about))
+    except (ValueError, KeyError) as error:
+        return jsonify(text=str(error), by=""), 422
 
 
 def send(**command):
@@ -237,6 +292,25 @@ def list_nodes(arguments):
     )
 
 
+def outline(project, node):
+    """What the names alone say about a part without code of its own, such as a folder or a service."""
+    found, edges = catalog(project, [node])
+    name, kind = found.get(node, (node, "part"))
+
+    def names(ids):
+        return list(dict.fromkeys(found[i][0] if i in found else i for i in ids))[:25]
+
+    return {
+        "name": name,
+        "kind": kind,
+        "holds": names(k for k in found if k != node and within(k, node)),
+        "used by": names(
+            a for a, b in edges if within(b, node) and not within(a, node)
+        ),
+        "uses": names(b for a, b in edges if within(a, node) and not within(b, node)),
+    }
+
+
 def window_for(arguments):
     project = pick(arguments)
     if not showing():
@@ -314,6 +388,14 @@ def toggle_layer(arguments):
     configure(change)
     send(action="layer", layer=key, on=on)
     return f"{known[key].capitalize()} {'on' if on else 'off'}"
+
+
+def see_screen(arguments):
+    """The answer comes from the window, so it also shows whether an earlier command moved it."""
+    if not settings()["layers"].get("pictures", True):
+        raise ValueError("Pictures for assistants are switched off in What to show")
+    window_for({})
+    return look.ask(send, arguments.get("picture") is not False)
 
 
 def project_for(arguments):
@@ -489,6 +571,7 @@ TOOLS = {
         focus_node,
         highlight_nodes,
         toggle_layer,
+        see_screen,
         play_tour,
         list_unknown,
         add_note,
@@ -496,6 +579,8 @@ TOOLS = {
         list_findings,
         mute_finding,
         unmute_finding,
+        questions.next_question,
+        questions.answer_question,
     )
 }
 

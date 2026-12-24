@@ -7,9 +7,11 @@ Add it to the assistant that listens to you, or to an agent that should explain 
   env:     PYTHONPATH=/path/to/codeatlas
 """
 
+import base64
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -74,7 +76,7 @@ TOOLS = [
         "name": "toggle_layer",
         "description": "Show or hide a layer: arrows, numbers (on arrows), colors, icons, labels, authors, alerts, "
         "spots (hot spots), hours (changes by hour), minimap, stats (live numbers card), notes (note markers), "
-        "captions (tour captions), previews (asset previews), words (on highlighted arrows), allwords (on every "
+        "captions (tour captions), speech (spoken tours), previews (asset previews), pictures (pictures for assistants), words (on highlighted arrows), allwords (on every "
         "arrow), dictionary (what the styles mean), resources (files and services), services (system services), "
         "projects, libraries (third-party code), docker, ghidra, rough, explainer, feedback, foldlibs, "
         "newlibs, focuslibs, mergewords, quietmodes, zoomdetail, uncalledshade.",
@@ -88,10 +90,27 @@ TOOLS = [
         },
     },
     {
+        "name": "see_screen",
+        "description": "See what the user sees: a picture of the CodeAtlas window, with its project, focus, open "
+        "panel, tour stop, lit parts and the ids in view as text. Use it when the user says 'this' or 'here', and "
+        "to check that a move worked.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "picture": {
+                    "type": "boolean",
+                    "description": "False for the text alone, which is quicker",
+                }
+            },
+        },
+        "annotations": {"readOnlyHint": True},
+    },
+    {
         "name": "play_tour",
         "description": "Explain how something works as a short animated walkthrough on the diagram. Send the whole "
-        "sequence in this one call. The user can pause and step through it. Read the code first, keep to 4 to 12 "
-        "steps, and give each caption one idea.",
+        "sequence in this one call. CodeAtlas reads each caption aloud and moves on when it ends, so write captions "
+        "as you would say them. The user can pause, step through it and ask about a stop: see next_question. "
+        "Read the code first, keep to 4 to 12 steps, and give each caption one idea.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -216,6 +235,68 @@ for name, description, fields, required in (
     )
 
 
+def with_picture(result):
+    """Hand over the picture itself too, since not every assistant can open a file."""
+    path = result["content"][0]["text"].rpartition("\nPicture: ")[2]
+    if not result["isError"] and path.endswith(".png"):
+        with open(path, "rb") as file:
+            data = base64.b64encode(file.read()).decode()
+        result["content"].append(
+            {"type": "image", "data": data, "mimeType": "image/png"}
+        )
+    return result
+
+
+TOOLS += [
+    {
+        "name": "next_question",
+        "description": "Wait for a question the user asks during a tour, right after play_tour. It comes with the "
+        "stop, its lines and its caption. Read the code it is about, then call answer_question within 90 seconds. "
+        "Call this again until the user is done. While nobody listens, the local model answers instead.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "seconds": {
+                    "type": "integer",
+                    "maximum": 600,
+                    "description": "How long to wait, 50 unless your tools may run longer",
+                }
+            },
+        },
+        "annotations": {"readOnlyHint": True},
+    },
+    {
+        "name": "answer_question",
+        "description": "Answer a question from next_question. CodeAtlas shows the answer and reads it aloud.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "id": {"type": "integer", "description": "The id of the question"},
+                "text": {
+                    "type": "string",
+                    "maxLength": 600,
+                    "description": "One to three short sentences, as you would say them",
+                },
+                "agent": {"type": "string", "description": "Your name, such as Claude"},
+            },
+            "required": ["id", "text"],
+        },
+    },
+]
+
+
+def listen(params):
+    """Ask again and again, in short requests, so one that is given up on holds nothing for long."""
+    arguments = params.get("arguments") or {}
+    end = time.monotonic() + min(600, max(1, float(arguments.get("seconds") or 50)))
+    while True:
+        left = end - time.monotonic()
+        answer = ask({**params, "arguments": {"seconds": min(20, max(0, left))}})
+        quiet = answer["content"][0]["text"].startswith("No question yet")
+        if left <= 20 or not quiet:
+            return answer
+
+
 def ask(params):
     body = json.dumps(
         {"tool": params.get("name"), "arguments": params.get("arguments")}
@@ -251,12 +332,13 @@ def handle(message):
             "serverInfo": {"name": "codeatlas", "version": "1"},
             "instructions": "Moves the CodeAtlas diagram on the user's screen. Call list_nodes to turn spoken words "
             "into ids, then focus_node or highlight_nodes. Answer in a few words, since the user is watching. "
-            "To explain how code works, send one play_tour.",
+            "To explain how code works, send one play_tour, then listen with next_question.",
         }
     if method == "tools/list":
         return {"tools": TOOLS}
     if method == "tools/call":
-        return ask(params)
+        result = (listen if params.get("name") == "next_question" else ask)(params)
+        return with_picture(result) if params.get("name") == "see_screen" else result
     return {} if method == "ping" else None
 
 

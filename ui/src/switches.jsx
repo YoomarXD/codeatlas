@@ -1,6 +1,6 @@
 import {
-  Check, StickyNote as Bubble, Bell, BookA, Captions, CaseSensitive, ChartNoAxesColumn, Container, Cpu, FileImage, Flashlight, FolderGit2, GalleryThumbnails, Hash,
-  Activity, Map as MapIcon, MessageCircleQuestionMark, Mic, MoveUpRight, Package, Palette, Puzzle, Server, Shapes, Tag, UserPen, Waypoints, WholeWord,
+  Camera, Check, StickyNote as Bubble, Bell, BookA, Captions, CaseSensitive, ChartNoAxesColumn, Container, Cpu, FileImage, Flashlight, FolderGit2, GalleryThumbnails, Hash,
+  Activity, Map as MapIcon, MessageCircleQuestionMark, Mic, MoveUpRight, Package, Palette, Puzzle, Server, Shapes, Tag, UserPen, Volume2, Waypoints, WholeWord,
 } from "lucide-react";
 import { useContext } from "react";
 import { Atlas } from "./context.js";
@@ -32,7 +32,9 @@ const VIEWS = [
   ["allwords", WholeWord, "Words on every arrow", "The same words everywhere"],
   ["notes", MessageCircleQuestionMark, "Note markers", "The yellow dot on nodes with notes, and the question mark on ones nobody has explained"],
   ["captions", Captions, "Tour captions", "The text of a tour that an agent plays"],
+  ["speech", Volume2, "Spoken tours", "Read each stop of a tour aloud, and move on when the voice is done"],
   ["previews", GalleryThumbnails, "Asset previews", "Pictures, sounds, 3D models and file contents on hover and in the details"],
+  ["pictures", Camera, "Pictures for assistants", "An assistant can ask for a picture of this view. CodeAtlas keeps it on this computer, but the assistant sees the code in it"],
   ["dictionary", BookA, "Visual dictionary", "In the details of whatever you select: what its look means"],
 ];
 export const ADAPTER_ICONS = {

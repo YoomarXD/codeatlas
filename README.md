@@ -8,7 +8,7 @@
 
 The diagram fills the window. It starts with a handful of boxes, one per top-level folder. Click a box to open it, and click its title to fold it again. Boxes come from folders, files and classes. Arrows into a folded box are bundled into one.
 
-Hover over anything to learn more: nodes, arrows, boxes, icons, the mini map, the breadcrumbs, and every color and shape. The card opens in empty space and never on either end of an arrow, and you can move the mouse into it to use its links. Click a function or arrow for its full detail. Side panels push the diagram aside instead of covering it.
+Hover over anything to learn more: nodes, arrows, boxes, icons, the mini map, the breadcrumbs, and every color and shape. The card opens in empty space and never on either end of an arrow, and gets smaller when there is little room between the boxes. You can move the mouse into it to use its links. Click a function or arrow for its full detail. Side panels push the diagram aside instead of covering it. If everything would become too small to read, the box you opened stays in view instead.
 
 | Where | What |
 | --- | --- |
@@ -27,6 +27,7 @@ Hover over anything to learn more: nodes, arrows, boxes, icons, the mini map, th
 | `L` | What to show |
 | `D` | Legend picker |
 | `Space` `←` `→` | Play, pause and step through a tour |
+| `Q` | Pause a tour and ask about the stop on screen |
 | `/` | Search |
 | `Esc` | Close the panel, then return to now |
 
@@ -56,7 +57,7 @@ A bundled arrow is dashed if any call in it is uncommitted, and dotted only if t
 
 **Rough architecture.** Press `L` for **What to show**. Turn on **Rough architecture** for an approximate view grouped by directory, file and symbol. The local model names the groups. Each block shows the age of its name. Click the block to open code and notes in the exact map, or **Expand** to read its next level. The default is **On expand**. **Next level** preloads one level below the current view. **All levels** keeps going while the sketch is open, subject to the same rolling model limit. A failure stops preloading and offers a retry.
 
-**Explainer on focus.** This optional read-only note follows clicks, keyboard focus and navigation. Pointing at code never requests an explanation. For a simple function, choose **Explain anyway** or disagree with the skip. Both model views start off. Names and explanations are saved in SQLite with fingerprints of the scanned functions and the code reachable through their static calls. The cache survives restarts, tracks context notes and handles call cycles. A changed dependency invalidates its callers. Unresolved calls and changes outside the scanned graph can still leave a note outdated.
+**Explainer on focus.** This optional read-only note follows clicks, keyboard focus and navigation. Pointing at code never requests an explanation. Simple functions, tiny files and plain assets such as images, sounds and settings are skipped. Choose **Explain anyway** or disagree with the skip. The note stays at the edge of the window, clear of the selected node and the controls. Both model views start off. Names and explanations are saved in SQLite with fingerprints of the scanned functions and the code reachable through their static calls. The cache survives restarts, tracks context notes and handles call cycles. A changed dependency invalidates its callers. Unresolved calls and changes outside the scanned graph can still leave a note outdated.
 
 **Names are links.** Anything that names a function, class, file or folder in a note, alert, hover card, code or the tour flies to it, opens the boxes around it and shows its details. A plain word such as "load" is a link only next to code that really calls it. An ambiguous name stays plain text.
 
@@ -120,7 +121,9 @@ With `--mcp`, new names come from a running [pyghidra-mcp](https://github.com/cl
 | Tool | What it does |
 | --- | --- |
 | `list_nodes`, `focus_node`, `highlight_nodes`, `toggle_layer` | Find a part by name, move to it, light up several with their callers or calls, switch a layer |
-| `play_tour` | Plays a whole explanation from one call. Each step has a node, what to light up, a caption, and lines inside the function if needed. You can pause and step through it |
+| `see_screen` | Gives the assistant a picture of the window, and says in words what is on it. It only happens on request, a note on screen says so, and **What to show** can switch it off |
+| `play_tour` | Plays a whole explanation from one call. Each step has a node, what to light up, a caption, and lines inside the function if needed. CodeAtlas reads the captions aloud. You can pause, step through it and ask about a stop |
+| `next_question`, `answer_question` | Lets the assistant wait for your questions during a tour and answer them. The local model answers when no assistant listens |
 | `list_findings`, `mute_finding`, `unmute_finding` | List active or muted findings, record a reason, scope and optional note, or remove a mute by its feedback ID |
 | `list_unknown`, `add_note`, `requeue` | Lists what nobody has explained, adds a note under the agent's name, and sends it back to the worker |
 
@@ -178,7 +181,7 @@ One inotify instance covers all roots. Saves wait for 30 seconds of quiet. Git m
 
 Source discovery uses Git tracked and nonignored files where available. Hidden paths, symlinks, common vendor, build and dependency directories, selected sensitive names and files above 512,000 bytes are skipped. Add project-relative shell globs, one per line, to `.codeatlasignore`. Secret detection is heuristic and limited to parsed functions. Cached records retain metadata, names and explanations, never source code. The code in the detail panel is read from disk or Git when you open it, so an old version that was never committed cannot be shown. Functions with a suspected secret stay hidden. Ignore rules do not erase past snapshots.
 
-The small analyzer uses local Ollama at 127.0.0.1:11434 with `qwen2.5-coder:7b`. It skips the initial baseline, tests, suspected secrets and functions larger than 6,500 characters. No coding-agent hook or prompt is installed. Structural signatures ignore formatting and many renames. Similar functions can share a signature. New notes are keyed by function and dependency fingerprint. Notes whose fingerprints no longer match are marked stale. The rolling cap counts failed attempts and questions too. A single worker checks queued changes about once per minute. Override defaults in `~/.config/codeatlas.env` and restart the codeatlas service.
+The small analyzer uses local Ollama at 127.0.0.1:11434 with `qwen2.5-coder:7b`. It skips the initial baseline, tests, suspected secrets and functions larger than 6,500 characters. No coding-agent hook or prompt is installed. Structural signatures ignore formatting and many renames. Similar functions can share a signature. New notes are keyed by function and dependency fingerprint. Notes whose fingerprints no longer match are marked stale. `CODEATLAS_CALLS` caps the notes the worker writes on its own in any 24 hours, including failed attempts. What you ask for in the dashboard is never capped. A single worker checks queued changes about once per minute. Override defaults in `~/.config/codeatlas.env` and restart the codeatlas service.
 
 ```ini
 CODEATLAS_MODEL=qwen2.5-coder:7b
