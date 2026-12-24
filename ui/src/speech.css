@@ -1,0 +1,33 @@
+/* The voice of a tour, and asking about a stop */
+.player header .icon + .icon {
+  margin-left: 0;
+}
+.asking {
+  margin: 2px 0 6px;
+}
+.asking form {
+  display: flex;
+  gap: 8px;
+}
+.asking input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #10141b;
+  color: var(--text);
+  font: inherit;
+}
+.asking input:focus {
+  outline: 0;
+  border-color: var(--accent);
+}
+.asking small {
+  display: block;
+}
+.player .asking p {
+  min-height: 0;
+  max-height: 30vh;
+  overflow: auto;
+}

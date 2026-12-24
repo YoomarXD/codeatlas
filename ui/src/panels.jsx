@@ -555,8 +555,8 @@ function Agents() {
           <small>{v ? v.percent + "%" : "—"}</small>
         </div>
       ))}
-      <div className="budget" {...tip(`The local model has answered ${registry.calls} of ${registry.cap} requests in the last 24 hours`)}>
-        <span>Local model</span>
+      <div className="budget" {...tip(`The local model has used ${registry.calls} of its ${registry.cap} background requests in the last 24 hours. What you ask for yourself is not limited`)}>
+        <span>Background notes</span>
         <span className="meter">
           <i style={{ width: Math.min(100, (100 * registry.calls) / Math.max(1, registry.cap)) + "%" }} />
         </span>
@@ -733,7 +733,7 @@ function Export() {
 
 const KEYS = [
   ["+  −", "Zoom"], ["F", "Fit the view"], ["U", "Up a level"], ["H", "Top level"],
-  ["L", "What to show"], ["D", "What does it look like? Click anything to see"], ["/", "Search"], ["Space", "Play or pause a tour"], ["←  →", "Step through a tour"], ["Esc", "Close"], ["?", "This list"],
+  ["L", "What to show"], ["D", "What does it look like? Click anything to see"], ["/", "Search"], ["Space", "Play or pause a tour"], ["Q", "Ask about the stop of a tour"], ["←  →", "Step through a tour"], ["Esc", "Close"], ["?", "This list"],
 ];
 const Shortcuts = () => (
   <>
