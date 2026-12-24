@@ -4,7 +4,7 @@
 
 [Open the Grafana dashboard](http://localhost:3000/d/codeatlas/codeatlas?kiosk) · [Open the panel directly](http://127.0.0.1:8741/)
 
-![Opening and folding boxes](docs/gallery/clip.webp)
+![A quick tour of Code Atlas, played on its own code](docs/gallery/quick-tour.webp)
 
 The diagram fills the window. It starts with a handful of boxes, one per top-level folder. Click a box to open it, and click its title to fold it again. Boxes come from folders, files and classes. Arrows into a folded box are bundled into one.
 
@@ -18,7 +18,7 @@ Hover over anything to learn more: nodes, arrows, boxes, icons, the mini map, th
 | <img src="docs/gallery/time.webp" width="300" alt="Go back hour by hour"> | **Go back hour by hour.** Each bar is an hour, colored by agent, with what changed lit up |
 | <img src="docs/gallery/around.webp" width="300" alt="Everything your code depends on"> | **Everything your code depends on.** Services, packages and other projects, with arrows from the code |
 
-[Browse all 44 pictures in the gallery](docs/gallery/README.md).
+[Browse all 45 pictures in the gallery](docs/gallery/README.md).
 
 | Where | What |
 | --- | --- |
@@ -245,3 +245,5 @@ cd ui && npm ci && npm test && npm run build
 The interface lives in `ui/` and is built into `codeatlas/static`, so installing CodeAtlas does not need Node. Rebuild after editing it.
 
 The CodeAtlas source is MIT licensed. Grafana, React Flow, dagre, Lucide, highlight.js, lowlight, three.js, Prometheus, Tree-sitter grammars, models and other dependencies retain their respective licenses.
+
+*Sorry, Father, for I have vibecoded.*
