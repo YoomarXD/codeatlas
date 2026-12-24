@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CodeAtlas gallery</title>
+<style>
+:root{color-scheme:light dark;--fg:var(--foreground,light-dark(#1b1f27,#ecedf4));--dim:var(--muted-foreground,light-dark(#5d6675,#9ca7b8));--mark:var(--primary,light-dark(#6a57c9,#b9abff))}
+body{margin:0;color:var(--fg);font:15px/1.5 var(--font-sans,system-ui,sans-serif)}
+main{max-width:1160px;margin:auto}
+body>main{padding:8px 0 24px}
+h1{font-size:26px;font-weight:650;margin:0 0 4px}
+h2{font-size:19px;font-weight:620;margin:44px 0 14px}
+h3{font-size:15px;font-weight:600;margin:9px 0 0}
+p{margin:2px 0 0;color:var(--dim);max-width:62ch}
+img{display:block;width:100%;height:auto;border-radius:10px;background:#101318}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 20px}
+.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.wide{grid-column:1/-1}
+[hidden]{display:none!important}
+@media(max-width:620px){.grid,.three{grid-template-columns:minmax(0,1fr)}}
+figure{margin:0;min-width:0}
+.open{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in;border-radius:10px}
+.tabs{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:8px}
+.tabs button{padding:2px 0;border:0;border-bottom:2px solid transparent;background:none;color:var(--dim);font:inherit;font-size:14px;cursor:pointer}
+.tabs button:hover{color:var(--fg)}
+.tabs [aria-pressed=true]{color:var(--fg);border-color:var(--mark)}
+.first{margin-top:20px}
+:focus-visible{outline:2px solid var(--mark);outline-offset:3px;border-radius:6px}
+dialog{max-width:min(1400px,97vw);max-height:96vh;padding:0;border:0;border-radius:10px;background:#101318}
+dialog img{width:auto;max-width:97vw;max-height:96vh;cursor:zoom-out}
+dialog::backdrop{background:#000c}
+</style>
+</head>
+<body>
+<main>
+<h1>CodeAtlas</h1>
+<p>A live map of your code: what runs, what is slow, and what your agents changed. All pictures use sample projects.</p>
+<figure class="first"><img src="clip.webp" width="896" height="560" alt="Opening two boxes, following a name to its function, then going back hour by hour"></figure>
+
+<h2>Read an arrow at a glance</h2>
+<div class="grid">
+<figure class="wide"><img src="hotspots.webp" alt=""><h3>Three signals, one job each</h3><p>Thick runs often. Solid is committed, dotted was only seen running, dashed is not committed yet. Blue is fast, and it warms to red as calls get slow.</p></figure>
+<figure><img src="arrow.webp" alt=""><h3>Point at one to have it explained</h3><p>How often it ran, where the call was found, and how slow it is. The card never covers either end.</p></figure>
+<figure><img src="numbers.webp" alt=""><h3>Numbers on the arrows</h3><p>Calls and latency, when you want them.</p></figure>
+<figure><img src="words.webp" alt=""><h3>Repeated words share a label</h3><p>Click a node to see what its arrows do and how many share each word.</p></figure>
+<figure><img src="dotted.webp" alt=""><h3>Calls the code doesn't show</h3><p>Callbacks, events and web routes appear as dotted lines when a trace reveals them.</p></figure>
+</div>
+
+<h2>Around your code</h2>
+<div class="grid">
+<figure class="wide"><img src="around.webp" alt=""><h3>Everything your code depends on</h3><p>Docker services hold their code and show live status. Third-party packages share one Libraries box. Services, other projects and binaries keep their own boxes.</p></figure>
+<figure><img src="running.webp" alt=""><h3>System services</h3><p>What the project runs and needs on this computer, with timers and live status. It finds them by watching ports.</p></figure>
+<figure><img src="stack.webp" alt=""><h3>Your code, apart from its packages</h3><p>A virtual environment inside the project never counts as yours.</p></figure>
+<figure><img src="assets.webp" alt=""><h3>Game assets on the map</h3><p>Scenes, images, sounds and models, with arrows from the code that loads them.</p></figure>
+<figure><img src="model.webp" alt=""><h3>Previews</h3><p>Pictures, sounds and 3D models show up when you point at them.</p></figure>
+<figure><img src="config.webp" alt=""><h3>Inside a config file</h3><p>Highlighted, and without the values of passwords and keys.</p></figure>
+<figure><img src="library.webp" alt=""><h3>Third-party code</h3><p>Opens to the parts you use. One click shows all of it, with the rest in gray.</p></figure>
+<figure><img src="binary.webp" alt=""><h3>Binaries from Ghidra</h3><p>Names update while agents work. Fresh ones have a purple edge.</p></figure>
+<figure><img src="voice.webp" alt=""><h3>Ask out loud</h3><p>"Who uses attribution?" A voice assistant lights up the answer.</p></figure>
+</div>
+
+<h2>Explain it, or have it explained</h2>
+<div class="grid">
+<figure><img src="rough.webp" alt=""><h3>Rough architecture</h3><p>See the major blocks, expand one on demand, or jump straight to its code and notes.</p></figure>
+<figure><img src="explainer.webp" alt=""><h3>Explainer on focus</h3><p>A short explanation appears next to the map when you select a function.</p></figure>
+<figure class="wide"><img src="walkthrough.webp" alt=""><h3>Tours from an agent</h3><p>Ask how something works, and an agent walks you through it on the map, down to the lines. Pause it or step through.</p></figure>
+<figure><img src="sendback.webp" alt=""><h3>Send it back with a note</h3><p>A question mark means nobody knows what this is. Write what you know, and the local model looks again.</p></figure>
+<figure><img src="dictionary.webp" alt=""><h3>What does this style mean?</h3><p>With the legend picker on, a click only explains the look of one thing.</p></figure>
+</div>
+
+<h2>What changed while you were away</h2>
+<div class="grid">
+<figure class="wide"><img src="time.webp" alt=""><h3>Go back hour by hour</h3><p>Each bar is an hour, colored by agent. What changed lights up: green for added, purple for changed, red for removed.</p></figure>
+<figure><img src="step.webp" alt=""><h3>The full list</h3><p>Who changed what in that hour, and when. Every name is a link.</p></figure>
+<figure><img src="compare.webp" alt=""><h3>Before and after</h3><p>Compare any version with the one before it. The map zooms to what changed.</p></figure>
+</div>
+
+<h2>Look inside</h2>
+<div class="grid">
+<figure class="wide"><img src="panel.webp" alt=""><h3>Names are links, code is highlighted</h3><p>Click any function, file or folder that is mentioned, and the map flies there.</p></figure>
+<figure><img src="hover.webp" alt=""><h3>Function card</h3><p>What it does, its cost, its timing, who changed it, and notes from agents.</p></figure>
+<figure><img src="box.webp" alt=""><h3>Box card</h3><p>A preview of what is inside, with its alerts and its busiest function.</p></figure>
+<figure><img src="open.webp" alt=""><h3>Inside a file</h3><p>Each node names the agent that changed it last. A warm glow marks a hot spot.</p></figure>
+<figure><img src="tour.webp" alt=""><h3>Guided tour</h3><p>Walks through the code in reading order, starting where a flow begins.</p></figure>
+</div>
+
+<h2>Color it, arrange it</h2>
+<div class="grid">
+<figure class="tabbed"><img src="color-hot.webp" alt="Hot paths"><img src="color-changes.webp" alt="Changes" hidden><img src="color-churn.webp" alt="Churn" hidden><img src="color-coverage.webp" alt="Test coverage" hidden><img src="color-code.webp" alt="Uncalled code" hidden><img src="color-agents.webp" alt="Agents" hidden><h3>Six ways to color</h3></figure>
+<figure class="tabbed"><img src="layout-LR.webp" alt="Left to right"><img src="layout-TB.webp" alt="Top to bottom" hidden><img src="layout-condensed.webp" alt="Condensed" hidden><img src="layout-grouped.webp" alt="Grouped" hidden><h3>Four layouts</h3></figure>
+<figure><img src="packed.webp" alt=""><h3>Tight layouts stay readable</h3><p>Where boxes are packed, arrows wait until you point at one.</p></figure>
+<figure><img src="big.webp" alt=""><h3>Big projects stay calm</h3><p>Thousands of functions start as a handful of boxes.</p></figure>
+<figure><img src="split.webp" alt=""><h3>Suggested split</h3><p>Crowded files get a suggestion based on who calls whom. You decide.</p></figure>
+</div>
+
+<h2>Keep an eye on things</h2>
+<div class="grid">
+<figure><img src="feedback.webp" alt=""><h3>Disagree with a finding</h3><p>Give a reason and choose what to mute. Review or undo the decision from Alerts.</p></figure>
+<figure><img src="alerts.webp" alt=""><h3>Alerts</h3><p>Click one to fly to the problem. It closes itself once fixed.</p></figure>
+<figure><img src="agents.webp" alt=""><h3>Agents and limits</h3><p>How often each agent's work was redone, and how much of its week is used.</p></figure>
+<figure><img src="flame.webp" alt=""><h3>Where time goes</h3><p>Wider means more time. Click a box to zoom in.</p></figure>
+<figure><img src="stats.webp" alt=""><h3>Live numbers</h3><p>Hidden until you ask for them.</p></figure>
+<figure><img src="charts.webp" alt=""><h3>All charts</h3><p>The standard Grafana page, one click away.</p></figure>
+<figure><img src="settings.webp" alt=""><h3>Quiet by default</h3><p>Only a possible secret interrupts you, unless you switch on more.</p></figure>
+</div>
+
+<h2>Get around</h2>
+<div class="grid">
+<figure><img src="switches.webp" alt=""><h3>What to show</h3><p>Every layer in one panel. Press L.</p></figure>
+<figure><img src="search.webp" alt=""><h3>Search</h3><p>Press / and type. The map opens the way there.</p></figure>
+<figure><img src="minimap.webp" alt=""><h3>Mini map</h3><p>Drag to move, click to jump, point to preview. It steps back when a node lies under it.</p></figure>
+<figure><img src="projects.webp" alt=""><h3>Projects</h3><p>A red dot means open alerts.</p></figure>
+</div>
+</main>
+<dialog aria-label="Picture"><img alt=""></dialog>
+<script>
+const big=document.querySelector("dialog"),view=big.firstChild;
+for(const f of document.querySelectorAll("figure:not(.first)")){
+  const pictures=[...f.querySelectorAll("img")],title=f.querySelector("h3").textContent;
+  const b=document.createElement("button");b.className="open";b.setAttribute("aria-label","Enlarge: "+title);
+  pictures[0].before(b);b.append(...pictures);
+  for(const i of pictures)i.alt||=title;
+  b.onclick=()=>{const i=pictures.find(i=>!i.hidden);view.src=i.src;view.alt=i.alt;big.showModal()};
+  if(pictures.length<2)continue;
+  const bar=document.createElement("div");bar.className="tabs";f.append(bar);
+  pictures.forEach((picture,i)=>{const t=document.createElement("button");t.textContent=picture.alt;t.setAttribute("aria-pressed",!i);
+    t.onclick=()=>{pictures.forEach((o,k)=>{o.hidden=o!==picture;bar.children[k].setAttribute("aria-pressed",o===picture)})};bar.append(t)});
+}
+big.onclick=()=>big.close();
+</script>
+</body>
+</html>

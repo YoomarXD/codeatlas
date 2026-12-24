@@ -1,0 +1,25 @@
+{
+  "name": "codeatlas-ui",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "npm run build:app && npm run build:model",
+    "build:app": "esbuild src/main.jsx --bundle --minify --format=iife --target=chrome120 --jsx=automatic --define:process.env.NODE_ENV='\"production\"' --legal-comments=linked --outfile=../codeatlas/static/app.js",
+    "build:model": "esbuild src/model.js --bundle --minify --format=esm --target=chrome120 --legal-comments=linked --outfile=../codeatlas/static/model.js",
+    "watch": "npm run build:app -- --watch",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@dagrejs/dagre": "3.1.5",
+    "@xyflow/react": "13.1.0",
+    "highlight.js": "11.11.2",
+    "lowlight": "3.3.0",
+    "lucide-react": "1.96.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

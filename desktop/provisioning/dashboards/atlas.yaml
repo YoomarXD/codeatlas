@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: CodeAtlas
+    type: file
+    allowUiUpdates: true
+    options:
+      path: $ATLAS_DASHBOARDS

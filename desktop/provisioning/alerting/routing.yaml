@@ -1,0 +1,20 @@
+# Alerts stay on the dashboard. CodeAtlas receives them and only shows a desktop notification
+# for the kinds switched on in its settings, which is a possible secret by default.
+apiVersion: 1
+contactPoints:
+  - orgId: 1
+    name: CodeAtlas
+    receivers:
+      - uid: codeatlas-local
+        type: webhook
+        disableResolveMessage: true
+        settings:
+          url: http://127.0.0.1:8741/api/notify
+          httpMethod: POST
+policies:
+  - orgId: 1
+    receiver: CodeAtlas
+    group_by: [grafana_folder, alertname]
+    group_wait: 10s
+    group_interval: 1m
+    repeat_interval: 24h

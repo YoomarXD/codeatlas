@@ -1,0 +1,6 @@
+{
+  "uid":"codeatlas","title":"CodeAtlas","schemaVersion":39,"version":1,
+  "timezone":"browser","editable":true,"timepicker":{"hidden":true},"tags":["codeatlas"],
+  "panels":[{"id":1,"type":"codeatlas-map-panel","title":"","transparent":true,
+  "gridPos":{"x":0,"y":0,"w":24,"h":24},"options":{},"targets":[]}]
+}

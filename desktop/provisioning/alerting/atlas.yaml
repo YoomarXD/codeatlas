@@ -1,0 +1,159 @@
+# The watcher finds problems and exports them as numbers. These rules decide what fires.
+# The label "kind" matches the names on the canvas and in the notification settings.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: CodeAtlas
+    folder: CodeAtlas
+    interval: 1m
+    rules:
+      - uid: atlas-secret
+        title: Possible secret in code
+        condition: B
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: {"source": "codeatlas"}
+        annotations: {"summary": "{{ $labels.kind }}: {{ $labels.project }} {{ $labels.node }}", "open_node": "http://localhost:3000/d/codeatlas/codeatlas?kiosk&project={{ urlquery $labels.project }}&node={{ urlquery $labels.node }}"}
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: atlasprom
+            model: {refId: A, instant: true, range: false, expr: "codeatlas_alert{kind=~\"Possible secret\"}"}
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              refId: B
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+      - uid: atlas-performance
+        title: Performance got worse, or a service went down
+        condition: B
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: {"source": "codeatlas"}
+        annotations: {"summary": "{{ $labels.kind }}: {{ $labels.project }} {{ $labels.node }}", "open_node": "http://localhost:3000/d/codeatlas/codeatlas?kiosk&project={{ urlquery $labels.project }}&node={{ urlquery $labels.node }}"}
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: atlasprom
+            model: {refId: A, instant: true, range: false, expr: "codeatlas_alert{kind=~\"Latency regression|Throughput regression|Error spike|Service down\"}"}
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              refId: B
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+      - uid: atlas-structure
+        title: Code structure needs a look
+        condition: B
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: {"source": "codeatlas"}
+        annotations: {"summary": "{{ $labels.kind }}: {{ $labels.project }} {{ $labels.node }}", "open_node": "http://localhost:3000/d/codeatlas/codeatlas?kiosk&project={{ urlquery $labels.project }}&node={{ urlquery $labels.node }}"}
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: atlasprom
+            model: {refId: A, instant: true, range: false, expr: "codeatlas_alert{kind=~\"Deeper loop nesting|New cycle|Large change|New code without coverage\"}"}
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              refId: B
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+      - uid: atlas-churn
+        title: Code keeps being reworked
+        condition: B
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: {"source": "codeatlas"}
+        annotations: {"summary": "{{ $labels.kind }}: {{ $labels.project }} {{ $labels.node }}", "open_node": "http://localhost:3000/d/codeatlas/codeatlas?kiosk&project={{ urlquery $labels.project }}&node={{ urlquery $labels.node }}"}
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: atlasprom
+            model: {refId: A, instant: true, range: false, expr: "codeatlas_alert{kind=~\"Churn\"}"}
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              refId: B
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+      - uid: atlas-budget
+        title: A budget is nearly used up
+        condition: B
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: {"source": "codeatlas"}
+        annotations: {"summary": "{{ $labels.kind }}: {{ $labels.project }} {{ $labels.node }}", "open_node": "http://localhost:3000/d/codeatlas/codeatlas?kiosk&project={{ urlquery $labels.project }}&node={{ urlquery $labels.node }}"}
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: atlasprom
+            model: {refId: A, instant: true, range: false, expr: "codeatlas_alert{kind=~\"Weekly usage|Token spike|Model cap\"}"}
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              refId: B
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+      - uid: atlas-health
+        title: Notes, scans or telemetry are behind
+        condition: B
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: {"source": "codeatlas"}
+        annotations: {"summary": "{{ $labels.kind }}: {{ $labels.project }} {{ $labels.node }}", "open_node": "http://localhost:3000/d/codeatlas/codeatlas?kiosk&project={{ urlquery $labels.project }}&node={{ urlquery $labels.node }}"}
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: atlasprom
+            model: {refId: A, instant: true, range: false, expr: "codeatlas_alert{kind=~\"Scan failed|Notes overdue|Telemetry silent\"}"}
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              refId: B
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+      - uid: atlas-stale
+        title: The watcher stopped reporting
+        condition: B
+        for: 2m
+        noDataState: Alerting
+        execErrState: Error
+        labels: {"source": "codeatlas", "kind": "Watcher stopped"}
+        annotations: {"summary": "No fresh numbers from the watcher"}
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: atlasprom
+            model: {refId: A, instant: true, range: false, expr: "codeatlas_watch_age_seconds"}
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              refId: B
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [240]}
+deleteRules:
+  - orgId: 1
+    uid: atlas-attention

@@ -1,0 +1,5 @@
+{
+  "type":"panel","name":"CodeAtlas map","id":"codeatlas-map-panel",
+  "info":{"description":"Interactive React Flow diagram of your code with live timings","author":{"name":"CodeAtlas"},"keywords":["diagram"],"logos":{"small":"icon.svg","large":"icon.svg"},"version":"2.0.0","updated":"2026-12-23"},
+  "dependencies":{"grafanaDependency":">=11.0.0","plugins":[]}
+}
