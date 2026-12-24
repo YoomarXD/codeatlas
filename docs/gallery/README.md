@@ -7,6 +7,12 @@ Every picture below comes from `make.py`, which runs the real app on sample proj
 
 ![Opening two boxes, following a name to its function, then going back hour by hour](clip.webp)
 
+### A quick tour
+
+![A quick tour of Code Atlas, played on its own code, with a caption for each stop](quick-tour.webp)
+
+Four stops on Code Atlas's own code, each with a caption. Pause it or step through it.
+
 ## Read an arrow at a glance
 
 ### Three signals, one job each

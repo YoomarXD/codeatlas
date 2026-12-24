@@ -3,6 +3,7 @@
 .venv/bin/python docs/gallery/make.py            the diagram
 .venv/bin/python docs/gallery/make.py charts     the Grafana page, on a throwaway Grafana
 .venv/bin/python docs/gallery/make.py details    the remaining diagram views and animation
+.venv/bin/python docs/gallery/make.py tour       the tour animation only
 """
 
 import io
@@ -1056,6 +1057,52 @@ def clip(cam):
     print("clip", len(images), "frames")
 
 
+def tour(cam):
+    """The tour that plays itself: an example of use, with its captions, on Code Atlas's own code."""
+    page = cam.page
+    page.set_viewport_size({"width": 1120, "height": 700})
+    cam.start("Sample")
+    calls = web.app.test_client()
+    calls.post("/api/voice/call", json={"tool": "toggle_layer", "arguments": {"layer": "speech", "on": False}})
+    calls.post("/api/voice/call", json={"tool": "toggle_layer", "arguments": {"layer": "captions", "on": True}})
+    steps = [
+        {"node": "codeatlas/store.py:scan", "caption": "Saves a snapshot when code changes."},
+        {"node": "codeatlas/structure.py:parse", "caption": "Finds functions and calls."},
+        {"node": "codeatlas/agents.py:attribution", "caption": "Finds which agent made each change."},
+        {"node": "ui/src", "caption": "Draws it all on this map."},
+    ]
+    answer = calls.post(
+        "/api/voice/call",
+        json={"tool": "play_tour", "arguments": {"title": "How Code Atlas works", "steps": steps}},
+    ).json
+    if not answer["ok"]:
+        raise ValueError(answer["text"])
+    frames, stamps, last = [], [], None
+    while True:
+        stamps.append(time.time())
+        frames.append(page.screenshot(type="jpeg", quality=92))
+        if last is None and page.get_by_text(f"{len(steps)} of {len(steps)}").count():
+            last = time.time()
+        if (last and time.time() - last > 3) or time.time() - stamps[0] > 40:
+            break
+    images = [
+        Image.open(io.BytesIO(f)).resize((896, 560), Image.LANCZOS) for f in frames
+    ]
+    times = [max(20, round(1000 * (b - a))) for a, b in itertools.pairwise(stamps)] + [
+        900
+    ]
+    images[0].save(
+        HERE / "quick-tour.webp",
+        save_all=True,
+        append_images=images[1:],
+        duration=times,
+        loop=0,
+        quality=60,
+        method=4,
+    )
+    print("tour", len(images), "frames")
+
+
 def charts(browser):
     """Fill a throwaway Prometheus with a sample day, and let a throwaway Grafana draw it."""
     runtime = ROOT / ".runtime"
@@ -1235,9 +1282,12 @@ def main():
                 camera = Camera(browser, serve())
                 if "details" in sys.argv:
                     details(camera)
+                elif "tour" in sys.argv:
+                    tour(camera)
                 else:
                     pictures(camera)
-                clip(camera)
+                if "tour" not in sys.argv:
+                    clip(camera)
             browser.close()
     finally:
         shutil.rmtree(WORK, ignore_errors=True)
