@@ -246,4 +246,4 @@ The interface lives in `ui/` and is built into `codeatlas/static`, so installing
 
 The CodeAtlas source is MIT licensed. Grafana, React Flow, dagre, Lucide, highlight.js, lowlight, three.js, Prometheus, Tree-sitter grammars, models and other dependencies retain their respective licenses.
 
-*Sorry, Father, for I have vibecoded.*
+*Forgive me, Father, for I have vibecoded.*
