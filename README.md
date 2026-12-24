@@ -10,6 +10,16 @@ The diagram fills the window. It starts with a handful of boxes, one per top-lev
 
 Hover over anything to learn more: nodes, arrows, boxes, icons, the mini map, the breadcrumbs, and every color and shape. The card opens in empty space and never on either end of an arrow, and gets smaller when there is little room between the boxes. You can move the mouse into it to use its links. Click a function or arrow for its full detail. Side panels push the diagram aside instead of covering it. If everything would become too small to read, the box you opened stays in view instead.
 
+| Picture | What it shows |
+| --- | --- |
+| <img src="docs/gallery/hover.webp" width="300" alt="Function card"> | **Function card.** What it does, its cost, its timing, who changed it, and notes from agents |
+| <img src="docs/gallery/rough.webp" width="300" alt="Rough architecture"> | **Rough architecture.** The major blocks, expanded one at a time down to code |
+| <img src="docs/gallery/tour.webp" width="300" alt="Guided tour"> | **Guided tour.** Walks through the code in reading order, starting where a flow begins |
+| <img src="docs/gallery/time.webp" width="300" alt="Go back hour by hour"> | **Go back hour by hour.** Each bar is an hour, colored by agent, with what changed lit up |
+| <img src="docs/gallery/around.webp" width="300" alt="Everything your code depends on"> | **Everything your code depends on.** Services, packages and other projects, with arrows from the code |
+
+[Browse all 44 pictures in the gallery](docs/gallery/README.md).
+
 | Where | What |
 | --- | --- |
 | Top left | The path to where you are. Click a part to go back up, or the arrow to switch project |
@@ -69,7 +79,7 @@ A bundled arrow is dashed if any call in it is uncommitted, and dotted only if t
 
 **Crowded boxes.** A file or class with 30 or more functions can show a light bulb with a suggested split, based on who calls whom. It changes the diagram only if you accept it, and never the code. An open box shows its 90 most connected items first, with the rest behind one node.
 
-See every feature in the [gallery](docs/gallery/index.html). All its pictures use sample projects. To retake them after a change, run `docs/gallery/make.py`, and again with `charts` for the Grafana page. It needs Playwright, Pillow and the installed `.runtime` folder.
+See every feature in the [gallery](docs/gallery/README.md). All its pictures use sample projects. To retake them after a change, run `docs/gallery/make.py`, and again with `charts` for the Grafana page. It needs Playwright, Pillow and the installed `.runtime` folder.
 
 ## Around your code
 
