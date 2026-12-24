@@ -13,6 +13,7 @@ import { boxIcon } from "./icons.jsx";
 import { Rough, Explainer } from "./insight.jsx";
 import { Progress, useRead } from "./progress.jsx";
 import { layout, PRESETS } from "./layout.js";
+import { look } from "./look.js";
 import { nameIndex } from "./names.js";
 import { foldLibraries, LIBRARIES, guests, innerEdges, layerOn, ownerOf, settle, strays, vendored } from "./parts.js";
 import { paint, share } from "./paint.js";
@@ -46,6 +47,7 @@ for (const kind of ["image", "audio", "video", "model", "font", "scene", "materi
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
 /** How wide the column on the right is. The canvas ends where it begins, so it never covers a node. */
+const LEGIBLE = 0.5; // Smaller than this, names no longer fit in their boxes.
 const NARROW = 900; // Below this there is no room for both, and panels lie over the diagram.
 function roomFor(panel, tour, width) {
   if (width <= NARROW) return 0;
@@ -532,6 +534,7 @@ function Dashboard({ registry, data, error, setWanted, refresh, setState }) {
     return result;
   }, [active, rects, tree, shown, open, mode, compare, live, graph, alerted, noted, panel, agent, hovered, links, spotted, splitKey, step, spots, glow, minute, on, own, wholes, jobs, lit]);
 
+  const flight = useRef(null); // Where the camera is going, until it is there
   const fly = useCallback(
     (ids, instant) => {
       const list = (ids || [...rects.keys()]).filter((id) => rects.has(id));
@@ -544,7 +547,16 @@ function Dashboard({ registry, data, error, setWanted, refresh, setState }) {
       const next = fit(boxes, stage, { corner: on("minimap") && !play, inner });
       const middle = [(stage.w / 2 - next.x) / next.zoom, (stage.h / 2 - next.y) / next.zoom];
       pushed.current = null;
-      return flow.current.setViewport(next, { duration: instant || calm.matches ? 0 : Math.min(900, 380 + away(flow.current, ...middle) / 6) });
+      const duration = instant || calm.matches ? 0 : Math.min(900, 380 + away(flow.current, ...middle) / 6);
+      // A busy page starts the move late, so its end counts and not the clock. The limit is for a
+      // move that something else cut short.
+      const mine = { view: next, until: performance.now() + duration + 1000 };
+      flight.current = mine;
+      const done = flow.current.setViewport(next, { duration });
+      done.then(() => {
+        if (flight.current === mine) flight.current = null;
+      });
+      return done;
     },
     [rects, size, open, under, on, !play],
   );
@@ -555,7 +567,10 @@ function Dashboard({ registry, data, error, setWanted, refresh, setState }) {
     const from = before.current;
     before.current = size;
     if (rough || !flow.current || from.w === size.w || from.h !== size.h || aim.current) return;
-    const view = flow.current.getViewport();
+    // A panel can open while the camera is still on its way. Then the destination counts.
+    const now = flow.current.getViewport();
+    const view = performance.now() < flight.current?.until ? flight.current.view : now;
+    flight.current = null;
     const back = pushed.current;
     pushed.current = null;
     let next = view;
@@ -567,10 +582,13 @@ function Dashboard({ registry, data, error, setWanted, refresh, setState }) {
       const boxes = leaves.filter(([id]) => !near || near.has(id)).map(([, r]) => r);
       next = keep ? squeeze(view, boxes, from, size, keep, 0.8)
         : fit([...rects.values()], size, { corner:on("minimap"), inner:boxes });
+      // Too much is open to read all of it at once. The box that was opened then matters most.
+      if (!keep && next.zoom < LEGIBLE && focusBox && rects.has(focusBox))
+        next = fit([rects.get(focusBox)], size, { corner:on("minimap"), inner:leaves.filter(([id]) => under(id,focusBox)).map(([, r]) => r) });
       if (next !== view) pushed.current = { view: back?.view || view, w: back?.w || from.w };
     } else if (back && size.w >= back.w) next = back.view;
     else pushed.current = back;
-    if (next !== view) flow.current.setViewport(next, { duration: calm.matches ? 0 : 260 });
+    if (next !== now) flow.current.setViewport(next, { duration: calm.matches ? 0 : 260 });
   }, [size]);
   // Move the camera only after an action asked for it, never on a background refresh.
   useEffect(() => {
@@ -670,6 +688,7 @@ function Dashboard({ registry, data, error, setWanted, refresh, setState }) {
     enlarge: setLarge,
     /** Somebody moved the view by hand, so closing a panel leaves it where it is. */
     moved() {
+      flight.current = null;
       pushed.current = null;
     },
     /** The legend picker: a click only says what a look means, until Esc or another click on its button. */
@@ -728,7 +747,10 @@ function Dashboard({ registry, data, error, setWanted, refresh, setState }) {
       setAgent(name);
       setMode(name ? "agents" : "hot");
     },
-    zoom: (by) => flow.current.zoomTo(flow.current.getZoom() * by, { duration: 180 }),
+    zoom(by) {
+      flight.current = null;
+      flow.current.zoomTo(flow.current.getZoom() * by, { duration: 180 });
+    },
     press(id) {
       setKeyboard(null);
       if (id.endsWith("::more")) {
@@ -934,12 +956,20 @@ function Dashboard({ registry, data, error, setWanted, refresh, setState }) {
     },
   };
 
+  // Read when the view stands still, so it tells where an earlier command really led.
+  const screenNow = useRef(null);
+  screenNow.current = () => ({
+    project, snapshot: following ? "latest" : data.graph.id, coloring: mode, rough, focus: focus || "everything", panel,
+    lit: lit || [],
+    tour: play && { title: play.title, stop: play.at + 1, of: play.steps.length, playing: play.playing, ...stop },
+  });
   useVoice(registry.adapters.some((a) => a.name === "voice" && a.on && !a.problem), project, (command) => {
     if (command.action === "layer") {
       if (command.layer === "rough" && !command.on) aim.current={ids:null,instant:true};
       const layers = { ...settings.layers, [command.layer]: command.on };
       return setState((s) => ({ ...s, registry: { ...s.registry, settings: { ...s.registry.settings, layers } } }));
     }
+    if (command.action === "look") return on("pictures") && look(command, () => screenNow.current());
     if (command.project !== project) act.project(command.project);
     else if (command.action === "tour") act.begin(command.title, command.steps);
     else if (command.action === "highlight") act.light(command.ids);
@@ -961,7 +991,7 @@ function Dashboard({ registry, data, error, setWanted, refresh, setState }) {
       if (disagreement) disagree(null);
       else if (picking) act.pick(false);
       else if (large) setLarge(null);
-      else if (play) act.play(null);
+      else if (play) act.play(play.asking && !play.playing ? { asking: null } : null);
       else if (switching) setSwitching(false);
       else if (panel) setPanel(null);
       else if (lights) act.unlight();
@@ -970,6 +1000,10 @@ function Dashboard({ registry, data, error, setWanted, refresh, setState }) {
     }
     if (e.target.closest("input,textarea,select") || e.ctrlKey || e.metaKey || e.altKey) return;
     if (play && !e.target.closest(".track")) {
+      if (e.key.toLowerCase() === "q") {
+        e.preventDefault();
+        return act.play({ playing: false, asking: performance.now() });
+      }
       const to = { ArrowLeft: play.at - 1, ArrowRight: play.at + 1 }[e.key];
       if (to != null || (e.key === " " && !e.target.closest("button"))) {
         e.preventDefault();
@@ -1030,7 +1064,7 @@ function Dashboard({ registry, data, error, setWanted, refresh, setState }) {
           {rough ? <Rough key={graph.id} size={size} onReady={onReady} /> :
             <Canvas rects={rects} faces={faces} links={on("arrows") ? links : NONE} size={size} onReady={onReady} />}
           {!rough && following && on("explainer") && explainId && tree.has(explainId) && explainId !== LIBRARIES &&
-            <Explainer key={explainId+":"+graph.id} id={explainId} rect={rects.get(explainId)} size={size} />}
+            <Explainer key={explainId+":"+graph.id} id={explainId} rects={rects} size={size} playing={!!play} />}
           {Object.keys(jobs).length > 0 && <div className="job-list">{Object.entries(jobs).map(([id,job]) =>
             <Progress key={id} since={job.since} error={job.error && title(id)+" · "+job.error}
               retry={() => inner.has(id) ? (job.whole !== wholes.has(id) ? act.whole(id) : enter(id,job.whole)) : act.open(id)}>

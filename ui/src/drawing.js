@@ -5,7 +5,14 @@ export const nodeZ = (face, depth) => (face.open ? Z.group + Math.min(90, depth)
 export const edgeZ = (face) => (face.direct ? Z.direct : face.selected || face.halo ? Z.highlighted : Z.background);
 
 export function obstacles(rects, faces) {
-  return [...rects].map(([id, r]) => ({ ...r, h: faces.get(id)?.open ? Math.min(r.h, 42) : r.h }));
+  return [...rects].flatMap(([id, r]) => {
+    const face = faces.get(id);
+    if (face?.open) return [{ ...r, h: Math.min(r.h, 42) }];
+    // The question mark sticks out of the top right corner. Its two parts outside the node do not
+    // overlap it, since a shape that is cut out twice is filled again.
+    const badge = face?.waiting || face?.ask === "sure";
+    return badge ? [r, { x: r.x + r.w - 11, y: r.y - 8, w: 18, h: 8 }, { x: r.x + r.w, y: r.y, w: 7, h: 10 }] : [r];
+  });
 }
 
 // The same cutout clips paths, their wide hit targets, halos and marker tips.
@@ -48,7 +55,10 @@ export function annotations(edges, boxes, scale, hovered, merge, measure) {
       }
     return false;
   };
+  const length = (edge) => Math.hypot(...edge.at(0).map((v, i) => v - edge.at(1)[i]));
   for (const group of groups.values()) {
+    // A shared label sits on the shortest arrow that has room, so it stays close to its node.
+    if (group.length > 1) group.sort((a, b) => Number(b.id === hovered) - Number(a.id === hovered) || length(a) - length(b));
     const word = group[0].data.word + (group.length > 1 ? " ×" + group.length : "");
     group.some((edge) => put(edge, word, ""));
   }

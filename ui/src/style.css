@@ -72,6 +72,9 @@ p {
   bottom: 40px;
   left: 50%;
   translate: -50%;
+  color: var(--dim);
+}
+.offline [role="alert"] {
   color: var(--alert);
 }
 
@@ -780,9 +783,7 @@ rect.pulse {
 .react-flow__edge {
   cursor: pointer;
 }
-.react-flow__edge > g {
-  transition: opacity 0.18s;
-}
+/* No fade on arrows: with hundreds of them, one hover would animate every layer at once. */
 .react-flow__edge .far {
   opacity: 0.5;
 }
@@ -796,7 +797,6 @@ rect.pulse {
   fill: none;
   stroke: transparent;
   stroke-linecap: round;
-  transition: stroke 0.18s;
 }
 .halo.added {
   stroke: #3ddc9755;
@@ -1943,5 +1943,10 @@ audio.asset {
 .progress i { width:12px; height:12px; border:2px solid var(--line); border-top-color:var(--accent); border-radius:50%; animation:spin .9s linear infinite }
 @keyframes spin { to { transform:rotate(1turn) } }
 .hovercard { max-height:calc(100vh - 16px); overflow:auto }
+/* When the full card fits nowhere in empty space, a smaller one often does. */
+.hovercard .preview { max-width:100% }
+.hovercard[data-fit="narrow"] { max-width:264px }
+.hovercard[data-fit="small"] { max-width:212px; max-height:300px; padding:9px 12px; font-size:12px }
+.hovercard[data-fit="small"] :is(.preview, .who.wrap) { display:none }
 
 .waiting button { pointer-events:auto }

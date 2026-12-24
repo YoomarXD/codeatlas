@@ -680,3 +680,95 @@ def test_model_retry_and_readable_zoom(page, monkeypatch):
       new DOMMatrix(getComputedStyle(e.closest('.react-flow__viewport')).transform).a""")
     assert size >= 11.99
     expect(page.locator(".node .count").first).to_be_hidden()
+
+
+def crowd(page, root):
+    """One folder whose files fill the window, with an alert to make its cards tall."""
+    names = [f"part{i}" for i in range(16)]
+    files = {
+        f"core/{name}.py": "".join(
+            f"from core.{other} import {other}\n" for other in names[i + 1 : i + 4]
+        )
+        + f"def {name}():\n"
+        + "".join(f"    {other}()\n" for other in names[i + 1 : i + 4])
+        + "    return 1\n"
+        for i, name in enumerate(names)
+    }
+    with store.database() as db:
+        for name in names[:8]:
+            text = "p95 increased after this revision, most of all in this one"
+            node = f"core/{name}.py:{name}"
+            store.alert(db, "demo", "Latency regression", text, node=node)
+    rescan(page, root, files)
+    page.set_viewport_size({"width": 1400, "height": 875})
+    page.locator(".node", has_text=re.compile("^core")).click()
+    page.wait_for_timeout(1200)
+
+
+def test_hover_cards_shrink_to_fit_between_nodes(page, tmp_path):
+    crowd(page, tmp_path / "src")
+    for name in ("part0.py", "part5.py", "part7.py"):
+        page.mouse.move(700, 870)
+        page.wait_for_timeout(500)
+        page.locator(".node", has_text=re.compile("^" + re.escape(name))).hover()
+        page.locator(".hovercard").wait_for()
+        page.wait_for_timeout(300)
+        card = page.locator(".hovercard").bounding_box()
+        covered = [b for b in boxes(page, ".node") if not apart(card, b)]
+        assert not covered, name
+
+
+def test_explainer_leaves_the_controls_alone(page, tmp_path, monkeypatch):
+    from codeatlas import analyze
+
+    def model(project, prompt, wanted):
+        return {k: "high" if k == "confidence" else "Calls part3. " * 9 for k in wanted}
+
+    monkeypatch.setattr(analyze, "complete", model)
+    store.configure(lambda s: s["layers"].update(explainer=True))
+    crowd(page, tmp_path / "src")
+    note = page.get_by_label("Explanation", exact=True)
+    for name in ("part0.py", "part9.py", "part15.py"):
+        page.locator(".crumbs button", has_text="core").click()
+        page.wait_for_timeout(900)
+        page.locator(".node", has_text=re.compile("^" + re.escape(name))).click()
+        playwright.expect(note).to_contain_text(re.compile("Calls|anyway"))
+        page.wait_for_timeout(1300)
+        for control in (".corner.bottom", ".react-flow__minimap", ".corner.top"):
+            around = page.locator(control).bounding_box()
+            assert apart(note.bounding_box(), around), (name, control)
+
+
+def test_arrows_do_not_blink(page, tmp_path):
+    """Every change of highlight redraws the nodes. The arrows must stay drawn meanwhile."""
+    crowd(page, tmp_path / "src")
+    page.evaluate("""() => {
+      window.counts = [];
+      const look = () => {
+        counts.push(document.querySelectorAll('.arrow').length);
+        requestAnimationFrame(look);
+      };
+      look();
+    }""")
+    for name in ("part0.py", "part5.py"):
+        page.locator(".node", has_text=re.compile("^" + re.escape(name))).hover()
+        page.wait_for_timeout(600)
+    fewest, most = page.evaluate("[Math.min(...counts), Math.max(...counts)]")
+    assert fewest == most > 20
+
+
+def test_a_panel_opened_in_flight_does_not_strand_the_view(page, tmp_path):
+    crowd(page, tmp_path / "src")
+    view = "document.querySelector('.react-flow__viewport').style.transform"
+    seen = []
+    for wait in (1200, 60):
+        page.keyboard.press("Escape")
+        page.locator(".crumbs button", has_text="demo").click()
+        page.wait_for_timeout(1400)
+        page.locator(".node", has_text=re.compile("^core")).click()
+        page.locator('.react-flow__node[data-id="core/part3.py"]').wait_for()
+        page.wait_for_timeout(wait)
+        page.get_by_label("Alerts", exact=True).click()
+        page.wait_for_timeout(1000)
+        seen.append([float(n) for n in re.findall(r"-?[\d.]+", page.evaluate(view))])
+    assert seen[0] == pytest.approx(seen[1], abs=0.5)

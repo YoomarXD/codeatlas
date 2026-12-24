@@ -1,10 +1,12 @@
 import { useViewport } from "@xyflow/react";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { fit, onScreen } from "./camera.js";
+import { CORNER, fit, onScreen } from "./camera.js";
 import { Canvas } from "./canvas.jsx";
+import { Prose } from "./code.jsx";
 import { Atlas } from "./context.js";
 import { Disagree } from "./feedback.jsx";
-import { arrange } from "./layout.js";
+import { balanced } from "./layout.js";
+import { placeNote } from "./place.js";
 import { Progress } from "./progress.jsx";
 import { bundle } from "./tree.js";
 import { ago, api, plural } from "./util.js";
@@ -65,6 +67,7 @@ export function Rough({ size, onReady }) {
     [onReady],
   );
   const blocks = current?.blocks;
+  const wide = size.w / Math.max(1, size.h - 200);
   const { tree, rects, links } = useMemo(() => {
     const tree = new Map(),
       owner = new Map();
@@ -75,14 +78,17 @@ export function Rough({ size, onReady }) {
     }
     const links = bundle(graph.edges, [], (id) => owner.get(id), nodes);
     const items = [...tree.values()].map(({ id }) => ({ id, w: 258, h: 105 }));
-    const { at } = arrange(
+    // Room between the blocks, so the arrows that make the shape of the project can be followed.
+    const { at } = balanced(
       items,
       links.map((l) => [l.from, l.to]),
-      "condensed",
+      "LR",
+      wide,
+      72,
     );
     const rects = new Map(items.map((i) => [i.id, { ...at.get(i.id), w: i.w, h: i.h, depth: 1 }]));
     return { tree, rects, links };
-  }, [blocks, graph, nodes]);
+  }, [blocks, graph, nodes, wide]);
   useEffect(() => {
     if (wanted && levels[keyOf(wanted)]?.blocks) {
       setPath(wanted);
@@ -178,12 +184,15 @@ export function Rough({ size, onReady }) {
   );
 }
 
-export function Explainer({ id, rect, size }) {
-  const { graph, project, tree, act, muted, live } = useContext(Atlas);
+const NOTE = { w: 300, h: 220 };
+
+export function Explainer({ id, rects, size, playing }) {
+  const { graph, project, tree, act, muted, live, open, on, step } = useContext(Atlas);
   const item = tree.get(id);
   const [force, setForce] = useState(false);
   const [attempt, retry] = useState(0);
   const [result, set] = useState(null);
+  const [rested, settle] = useState(0);
   const skip = "Skip explanation|" + id;
   const learned = live.muted.some((m) => m.id === skip && m.reason === "wrong");
   const viewport = useViewport();
@@ -210,21 +219,37 @@ export function Explainer({ id, rect, size }) {
       clearTimeout(timer);
     };
   }, [id, project, graph.id, force, learned, attempt, muted.has(skip)]);
+  // The note looks for the best place once the view rests, and before that only if it is in the way.
+  useEffect(() => {
+    const timer = setTimeout(() => settle((n) => n + 1), 180);
+    return () => clearTimeout(timer);
+  }, [viewport.x, viewport.y, viewport.zoom, rects, size]);
+  const spot = useRef(null);
+  const rect = rects.get(id);
   if (!rect || !item || (result?.skipped && muted.has(skip))) return null;
-  const box = onScreen(viewport, rect);
-  if (item.children.length) box.h = Math.min(box.h, 42 * viewport.zoom);
-  const right = box.x + box.w / 2 < size.w / 2;
-  const room = right ? size.w - box.x - box.w : box.x;
-  const below = box.y + box.h / 2 < size.h / 2;
-  const style = { [right ? "right" : "left"]: 16, [below ? "bottom" : "top"]: 76 };
-  if (room < 334) {
-    style.maxHeight = Math.max(0, (below ? size.h - box.y - box.h : box.y) - 88);
-    if (style.maxHeight < 54) {
-      style.width = Math.max(0, room - 28);
-      style.maxHeight = 190;
-      if (style.width < 80) return null;
-    }
+  const seen = (key) => {
+    const box = onScreen(viewport, rects.get(key));
+    return open.has(key) ? { ...box, h: Math.min(box.h, 42 * viewport.zoom) } : box;
+  };
+  const focus = seen(id);
+  const last = spot.current;
+  const place = last?.place;
+  const hit =
+    place && focus.x < place.x + place.w && place.x < focus.x + focus.w && focus.y < place.y + place.h && place.y < focus.y + focus.h;
+  if (!place || hit || last.rested !== rested || last.size !== size) {
+    const controls = [];
+    if (on("minimap")) controls.push({ x: size.w - CORNER.w, y: size.h - CORNER.h, ...CORNER });
+    if (on("stats")) controls.push({ x: size.w - 250, y: 56, w: 250, h: 350 });
+    if (playing) controls.push({ x: size.w / 2 - 290, y: size.h - 170, w: 580, h: 170 });
+    if (step) controls.push({ x: 60, y: size.h - 100, w: size.w - 296, h: 100 });
+    const note = { ...NOTE, w: Math.min(NOTE.w, size.w - 72) };
+    spot.current = { rested, size, place: placeNote({ note, size, focus, controls, avoid: [...rects.keys()].map(seen) }) };
   }
+  const at = spot.current.place;
+  if (at.over) return null;
+  // A short note keeps to the edge it is closest to.
+  const low = at.y + at.h / 2 > size.h / 2;
+  const style = { left: at.x, width: at.w, [low ? "bottom" : "top"]: low ? size.h - at.y - at.h : at.y };
   return (
     <aside className="explainer" aria-label="Explanation" style={style}>
       <strong>{item.name}</strong>
@@ -244,7 +269,9 @@ export function Explainer({ id, rect, size }) {
         </div>
       ) : (
         <>
-          <p>{result.explanation}</p>
+          <p>
+            <Prose from={id}>{result.explanation}</Prose>
+          </p>
           <button className="link" onClick={() => act.go(id)}>
             Code and notes
           </button>

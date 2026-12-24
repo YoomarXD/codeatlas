@@ -376,6 +376,13 @@ export function Canvas({ rects, faces, links, size, onReady }) {
         position: { x: r.x, y: r.y },
         width: r.w,
         height: r.h,
+        // Without these, React Flow drops every arrow until it has measured the nodes again, so
+        // each hover and click made all of them blink.
+        measured: { width: r.w, height: r.h },
+        handles: [
+          { type: "target", position: Position.Left, x: 0, y: r.h / 2, width: 1, height: 1 },
+          { type: "source", position: Position.Right, x: r.w, y: r.h / 2, width: 1, height: 1 },
+        ],
         zIndex: nodeZ(data, r.depth),
         style: leaving ? { opacity: 1 - t, pointerEvents: "none" } : undefined,
       });

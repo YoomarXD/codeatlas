@@ -391,3 +391,33 @@ test("glow limits rank hot functions instead of rewarding large folders", () => 
   assert.deepEqual([...hotSpots(list,[]).keys()],["49","48","47"]);
   assert.equal(hotSpots(list,[],6).size,6);
 });
+
+import { placeNote } from "../src/place.js";
+
+test("a question mark on the corner of a node is cut out once, outside the node", () => {
+  const rects = new Map([["a", { x: 0, y: 0, w: 100, h: 50 }], ["b", { x: 200, y: 0, w: 100, h: 50 }]]);
+  const boxes = obstacles(rects, new Map([["a", { ask: "sure" }], ["b", { ask: "soft" }]]));
+  assert.equal(boxes.length, 4);
+  boxes.forEach((box, i) => assert(!boxes.slice(0, i).some((r) => intersects(box, r))));
+  assert(boxes.some((r) => intersects(r, { x: 101, y: -6, w: 1, h: 1 })));
+});
+
+test("a shared label stays on the arrow closest to its node", () => {
+  const arrow = (id, far) => ({ id, source: "a", target: id, zIndex: 1, at: (t) => [t * far, 0], data: { word: "calls", spot: 0.5 } });
+  const [label] = annotations([arrow("long", 4000), arrow("short", 300), arrow("middle", 900)], [], 1, null, true, () => 40);
+  assert.equal(label.word, "calls ×3");
+  assert.equal(label.id, "short-word");
+});
+
+test("an explanation covers neither what is in focus nor the controls", () => {
+  const size = { w: 1400, h: 875 };
+  const map = { x: size.w - 236, y: size.h - 196, w: 236, h: 196 };
+  for (let x = 0; x < size.w - 180; x += 60)
+    for (let y = 60; y < size.h - 60; y += 45) {
+      const focus = { x, y, w: 180, h: 60 };
+      const spot = placeNote({ note: { w: 300, h: 220 }, size, focus, controls: [map] });
+      assert(!spot.over && !intersects(spot, focus) && !intersects(spot, map));
+      // Next to the zoom buttons on the left, or at the right edge.
+      assert(spot.x === 56 || spot.x + spot.w === size.w - 16);
+    }
+});

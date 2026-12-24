@@ -37,17 +37,42 @@ export function placeCard({ card, at, view, never = [], avoid = [], path = [] })
     for (const wy of ys) {
       const box = { x: Math.min(right, Math.max(EDGE, wx)), y: Math.min(bottom, Math.max(EDGE, wy)), w: card.w, h: card.h };
       let cost = 25 * gap(box, at);
+      let covers = 0;
       if (best && cost >= best.cost) continue;
       for (const r of hard) {
         const s = shared(box, r);
         if (s) cost += 1e10 + 1e4 * s;
+        covers += s > 0;
       }
       for (const r of avoid) {
         const s = shared(box, r);
         if (s) cost += 1e6 + s;
+        covers += s > 0;
       }
       for (const p of path) if (!gap(box, p)) cost += 1200;
-      if (!best || cost < best.cost) best = { ...box, cost };
+      if (!best || cost < best.cost) best = { ...box, cost, covers };
+    }
+  return best;
+}
+
+/**
+ * Where to put a note at the left or right edge of the window. It never covers what is in focus,
+ * then keeps clear of the controls, and then hides as little of the diagram as it can.
+ */
+export function placeNote({ note, size, focus, controls = [], avoid = [] }) {
+  const left = 56; // Next to the zoom buttons
+  const sides = [size.w - note.w - 16, left].filter((x) => x >= left);
+  const last = size.h - note.h - 76;
+  let best = null;
+  for (const x of sides.length ? sides : [left])
+    for (let y = 76; y <= Math.max(76, last); y += 24) {
+      const box = { x, y, w: note.w, h: note.h };
+      let cost = Math.min(y - 76, Math.max(0, last - y));
+      const over = shared(box, focus);
+      if (over) cost += 1e10 + over;
+      for (const r of controls) cost += shared(box, r) && 1e8 + shared(box, r);
+      for (const r of avoid) cost += shared(box, r);
+      if (!best || cost < best.cost) best = { ...box, cost, over: over > 0 };
     }
   return best;
 }

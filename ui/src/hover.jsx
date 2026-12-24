@@ -158,8 +158,21 @@ function beside({ width, height }, { at, ends }) {
   const panel = document.querySelector(".panel.in, .stage");
   const focus = [...document.querySelectorAll(".node.selected,.node.spot")].map(boxOf);
   const never = [...ends.map(bodyOf), ...focus, panel && boxOf(panel)].filter(Boolean);
-  const { x, y } = placeCard({ card, at, view, never, avoid: shown, path: along(ends) });
-  return { left: x, top: y };
+  const { x, y, covers } = placeCard({ card, at, view, never, avoid: shown, path: along(ends) });
+  return { left: x, top: y, covers };
+}
+/** Try the full card first, then narrower ones, until one fits in empty space. */
+function shrink(card, current) {
+  let best = null;
+  for (const fit of ["", "narrow", "small"]) {
+    card.dataset.fit = fit;
+    const size = card.getBoundingClientRect();
+    const spot = { ...beside(size, current), fit, width: size.width, height: size.height };
+    if (!best || spot.covers < best.covers) best = spot;
+    if (!best.covers) break;
+  }
+  card.dataset.fit = best.fit;
+  return best;
 }
 
 export function HoverCard() {
@@ -171,14 +184,19 @@ export function HoverCard() {
     const settle = () => {
       if (!ref.current) return;
       clickable = !!ref.current.querySelector(".ref, audio, video, .model, button");
-      const { width, height } = ref.current.getBoundingClientRect();
-      const { x, y } = current.at;
-      const left = x + 18 + width > innerWidth - 8 ? x - width - 14 : x + 18;
-      const top = y + 18 + height > innerHeight - 8 ? y - height - 14 : y + 18;
-      const spot = current.ends ? beside({ width, height }, current) : { left: Math.max(8, left), top: Math.max(8, top) };
+      let spot;
+      if (current.ends) spot = shrink(ref.current, current);
+      else {
+        ref.current.dataset.fit = "";
+        const { width, height } = ref.current.getBoundingClientRect();
+        const { x, y } = current.at;
+        const left = x + 18 + width > innerWidth - 8 ? x - width - 14 : x + 18;
+        const top = y + 18 + height > innerHeight - 8 ? y - height - 14 : y + 18;
+        spot = { left: Math.max(8, left), top: Math.max(8, top), width, height };
+      }
       reach = Infinity;
-      spread = { x: spot.left, y: spot.top, w: width, h: height };
-      setPlace(spot);
+      spread = { x: spot.left, y: spot.top, w: spot.width, h: spot.height };
+      setPlace({ left: spot.left, top: spot.top });
     };
     settle();
     // A picture or text that arrives later makes the card grow, so it looks for a place again.

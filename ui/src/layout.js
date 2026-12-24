@@ -175,11 +175,11 @@ function atEdge(main, side, links, preset, open, aspect) {
 }
 
 // If a long rank wastes most of the available height or width, wrap it in call order.
-function balanced(items, links, preset, aspect) {
+export function balanced(items, links, preset, aspect, gap = 36) {
   const flow = arrange(items, links, preset);
   if (!aspect || items.length < 5 || preset === "grouped") return flow;
   const cost = b => Math.max(b.w/aspect,b.h);
-  const wrapped = pack(callOrder(items,links),preset === "condensed" ? 14 : 36,0,aspect);
+  const wrapped = pack(callOrder(items,links),preset === "condensed" ? 14 : gap,0,aspect);
   return cost(wrapped) < cost(flow)*.84 ? wrapped : flow;
 }
 
